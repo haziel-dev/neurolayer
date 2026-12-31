@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Neurolayer · Segmentación de tumores cerebrales</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
+  <script type="importmap">{"imports": {"three": "/static/vendor/three.module.js"}}</script>
+</head>
+<body data-pantalla="carga">
+  <header class="barra">
+    <strong class="marca">Neurolayer</strong>
+    <div class="barra__caso" data-solo="trabajo">
+      <span id="caso-nombre"></span>
+      <span id="caso-marca" class="marca-aviso" hidden>Resultado precalculado</span>
+      <span id="caso-datos" class="tenue"></span>
+    </div>
+    <span id="equipo" class="equipo" role="status">Cargando modelo…</span>
+    <nav class="barra__acciones" data-solo="trabajo" aria-label="Acciones del caso">
+      <button type="button" class="boton" id="ver-capas" aria-pressed="true">Capas</button>
+      <button type="button" class="boton" id="ver-reporte" aria-pressed="false">Reporte</button>
+      <details class="menu">
+        <summary class="boton">Guardar</summary>
+        <div class="menu__lista">
+          <a id="descargar" href="#" download>Segmentación (.nii.gz)</a>
+          <button type="button" id="cap-pantalla">Pantalla completa (PNG)</button>
+          <button type="button" id="cap-3d">3D sin fondo (PNG)</button>
+          <button type="button" id="cap-regiones">Corte axial por región (4 PNG)</button>
+        </div>
+      </details>
+      <button type="button" class="boton" id="nuevo">Nuevo caso</button>
+    </nav>
+  </header>
+
+  <!-- 1. Carga -->
+  <main class="carga" data-solo="carga">
+    <form id="form" class="carga__caja">
+      <div class="carga__titulo">
+        <h1>Abre las cuatro series de un paciente</h1>
+        <button type="button" class="boton" id="demo" hidden>Abrir caso Demo</button>
+      </div>
+      <label id="zona" class="zona">
+        <input id="varios" type="file" accept=".nii,.gz" multiple>
+        <strong>Arrastra aquí los archivos o haz clic para elegirlos</strong>
+        <span class="tenue">NIfTI (.nii.gz). Se reconocen por nombre: _flair, _t1, _t1ce, _t2 y, si la tienes, _seg.</span>
+      </label>
+      <div class="series">
+        {% for s in sequences %}
+        <label class="serie" data-serie="{{ s }}">
+          <canvas width="240" height="240" aria-hidden="true"></canvas>
+          <span class="serie__pie"><strong>{{ {"flair": "FLAIR", "t1": "T1", "t1ce": "T1ce", "t2": "T2"}[s] }}</strong><span class="tenue serie__dato">Falta</span></span>
+          <input type="file" name="{{ s }}" accept=".nii,.gz">
+        </label>
+        {% endfor %}
+      </div>
+      <div class="carga__pie">
+        <label class="extra" data-serie="referencia">
+          <span>Etiqueta del especialista <span class="tenue serie__dato">Opcional, para medir el Dice</span></span>
+          <input type="file" name="referencia" accept=".nii,.gz">
+        </label>
+        <label class="campo"><span>Código del caso</span>
+          <input id="caso" name="caso" type="text" maxlength="80" autocomplete="off" placeholder="Sin nombre del paciente"></label>
+        <button id="segmentar" class="boton boton--principal" type="submit" disabled>Segmentar</button>
+      </div>
+      <p id="mensaje" class="mensaje" role="status"></p>
+    </form>
+    <aside class="carga__lado">
+      <section>
+        <h2>Dónde se procesa</h2>
+        <p class="destino"><strong id="destino-local">Este servidor</strong><span class="tenue" id="destino-estado"></span></p>
+        <p class="destino destino--futuro" aria-disabled="true"><strong>Huawei Cloud ECS</strong><span class="marca-aviso">Propuesto</span>
+          <span class="tenue">Vista de prototipo. Próximamente.</span></p>
+      </section>
+      <section>
+        <h2>Segmentaciones guardadas</h2>
+        <ul id="historial" class="historial"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <!-- 2. Trabajo -->
+  <main class="trabajo" data-solo="trabajo">
+    <aside class="panel" id="panel-capas" aria-label="Capas" data-desliza>
+      <div>
+        <div class="grupo-botones" role="group" aria-label="Preajustes">
+          <button type="button" data-preajuste="completo">Tumor completo</button>
+          <button type="button" data-preajuste="nucleo">Núcleo</button>
+          <button type="button" data-preajuste="anatomia">Solo anatomía</button>
+        </div>
+        <h2>Segmentación</h2>
+        <div id="regiones"></div>
+        <label class="rango">Opacidad de la etiqueta <output></output>
+          <input id="op-etiqueta" type="range" min="0" max="100" step="5"></label>
+        <label class="rango">Opacidad del cerebro (3D) <output></output>
+          <input id="op-cerebro" type="range" min="0" max="100" step="5"></label>
+        <h2>Imagen</h2>
+        <div class="grupo-botones" role="group" aria-label="Serie base" id="series-base"></div>
+        <label class="rango">Brillo <output></output><input id="brillo" type="range" min="-100" max="100" step="2"></label>
+        <label class="rango">Contraste <output></output><input id="contraste" type="range" min="-100" max="100" step="2"></label>
+        <div class="fila">
+          <button type="button" class="boton" id="auto">Ajuste automático</button>
+          <button type="button" class="boton" id="restablecer">Restablecer vista</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="centro" aria-label="Visor">
+      <div class="herramientas">
+        <div class="grupo-botones" role="group" aria-label="Vista" id="vistas">
+          <button type="button" data-vista="todo">3D y cortes</button>
+          <button type="button" data-vista="3d">3D</button>
+          <button type="button" data-vista="cortes">Cortes</button>
+          <button type="button" data-vista="axial">Axial</button>
+        </div>
+        <button type="button" class="boton" id="cortina" aria-pressed="false">Comparar</button>
+        <button type="button" class="boton" id="experto" aria-pressed="false">Contorno del especialista</button>
+      </div>
+      <div id="visor" data-vista="todo">
+        <div class="vista vista--3d" data-panel="3d">
+          <canvas id="c3d" aria-label="Vista 3D del cerebro y el tumor"></canvas>
+          <p id="aviso-3d" class="vista__aviso" hidden>Calculando superficies…</p>
+          <p id="aviso-separar" class="vista__nota" hidden>Capas separadas solo para verlas. Las medidas no cambian.</p>
+          <div class="controles-3d">
+            <div class="grupo-botones" role="group" aria-label="Vistas rápidas">
+              <button type="button" data-camara="frontal">Frontal</button>
+              <button type="button" data-camara="lateral">Lateral</button>
+              <button type="button" data-camara="superior">Superior</button>
+              <button type="button" data-camara="inferior">Inferior</button>
+            </div>
+            <label class="corto">Plano de corte
+              <select id="plano"><option value="">Ninguno</option><option value="axial">Axial</option><option value="coronal">Coronal</option><option value="sagital">Sagital</option></select></label>
+            <input id="plano-pos" type="range" min="0" step="1" aria-label="Posición del plano de corte">
+            <label class="corto">Separar capas <input id="separar" type="range" min="0" max="100" step="1" value="0"></label>
+          </div>
+        </div>
+        {% for p, n in [("axial", "Axial"), ("coronal", "Coronal"), ("sagital", "Sagital")] %}
+        <div class="vista" data-panel="{{ p }}">
+          <canvas></canvas>
+          <label class="vista__pie"><span>{{ n }}</span><input type="range" min="0" step="1" aria-label="Corte {{ n | lower }}"><output></output></label>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <aside class="panel panel--reporte" id="panel-reporte" aria-label="Reporte cuantitativo" data-desliza hidden>
+      <div>
+        <h2 class="panel__titulo">Reporte cuantitativo</h2>
+        <div id="reporte"></div>
+        <label class="campo"><span>Observaciones del especialista</span>
+          <textarea id="observaciones" rows="3" placeholder="No se guardan al cerrar. Se incluyen en el PDF."></textarea></label>
+        <button type="button" class="boton boton--principal" id="pdf">Exportar a PDF</button>
+      </div>
+    </aside>
+  </main>
+
+  <div id="espera" class="espera" role="status" hidden>
+    <p class="espera__tiempo" id="espera-tiempo">0 s</p>
+    <p id="espera-texto">Segmentando</p>
+  </div>
+  <div id="notas" class="notas" role="status"></div>
+  <article id="impresion" aria-hidden="true"></article>
+
+  <script type="module" src="{{ url_for('static', path='js/app.js') }}"></script>
+</body>
+</html>

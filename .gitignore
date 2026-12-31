@@ -1,0 +1,17 @@
+# Repo publico: solo entra lo que esta en esta lista
+/*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/frontend/
+
+# Dentro de frontend/: ni estudios de pacientes ni archivos locales
+/frontend/static/demo/
+/frontend/guia_frontend.ipynb
+__pycache__/
+node_modules/
+*.log
+*.nii
+*.nii.gz
+*.pth
+.env*

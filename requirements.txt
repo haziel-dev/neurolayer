@@ -1,0 +1,21 @@
+# Instalar todo con:  pip install -r requirements.txt
+# Probado con Python 3.10
+#
+# Este archivo es para ENTRENAR (scripts/ y el notebook).
+# Para la aplicacion web (frontend/) usa en su lugar:
+#   pip install -r frontend/requirements-web.txt
+# que instala esto mismo mas FastAPI, uvicorn, etc.
+
+# PyTorch con soporte para GPU NVIDIA (sin GPU tambien funciona, pero en CPU)
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0+cu128
+
+# nnU-Net (entrenamiento) y lo que usan los scripts
+nnunetv2==2.8.1
+numpy==2.2.6
+SimpleITK==2.5.6
+matplotlib==3.10.9
+
+# para usar el notebook (guia_entrenamiento.ipynb)
+# en VS Code ademas instala la extension "Jupyter" (de Microsoft) desde el panel de extensiones
+ipykernel

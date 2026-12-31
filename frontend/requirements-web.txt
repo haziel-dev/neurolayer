@@ -1,0 +1,17 @@
+# Dependencias del servicio web (frontend/app.py)
+# Instalar con:  pip install -r frontend/requirements-web.txt
+# Incluye todo lo del entrenamiento (torch, nnunetv2, SimpleITK...) mas lo de la web.
+# Probado con Python 3.10
+
+# --- Modelo: lo mismo que usan scripts/ ---
+-r ../requirements.txt
+
+# --- Imagenes medicas ---
+nibabel==5.4.2           # nnU-Net lo usa como lector alternativo de NIfTI
+pillow==12.3.0           # dibuja los PNG de la vista previa
+
+# --- Servidor web ---
+fastapi==0.143.2         # endpoints: /, /infer, /download, /preview
+uvicorn[standard]==0.54.0  # servidor que corre la app
+python-multipart==0.0.32   # para recibir archivos subidos desde el formulario
+Jinja2==3.1.6            # plantilla HTML (templates/index.html)
